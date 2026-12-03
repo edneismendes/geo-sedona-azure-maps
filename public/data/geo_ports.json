@@ -1,0 +1,428 @@
+{
+ "week": 12,
+ "disease": "dengue",
+ "stages": {
+  "bronze_snippet": "{\"type\":\"FeatureCollection\",\"features\":[{\"type\":\"Feature\",\"properties\":{\"CD_MUN\":\"3500105\"},\"geometry\":{\"type\":\"Polygon\",\"coordinates\":[[[-51.0588,-21.3986],[-51.0729,-21.4189],[-51.0865,-21.431],[-51.0826,-21.45],[-51.0842,-21.4622],[-51.0 ...",
+  "silver_rows": [
+   {
+    "code": "355030",
+    "name": "São Paulo",
+    "drs": "Grande São Paulo",
+    "pop": 11911337,
+    "area_km2": 1519.6,
+    "cases4": 13535
+   },
+   {
+    "code": "354140",
+    "name": "Presidente Prudente",
+    "drs": "Presidente Prudente",
+    "pop": 235264,
+    "area_km2": 566.4,
+    "cases4": 10746
+   },
+   {
+    "code": "350950",
+    "name": "Campinas",
+    "drs": "Campinas",
+    "pop": 1189761,
+    "area_km2": 792.8,
+    "cases4": 9645
+   },
+   {
+    "code": "354980",
+    "name": "São José do Rio Preto",
+    "drs": "São José do Rio Preto",
+    "pop": 506466,
+    "area_km2": 434.3,
+    "cases4": 8412
+   },
+   {
+    "code": "352050",
+    "name": "Indaiatuba",
+    "drs": "Campinas",
+    "pop": 271322,
+    "area_km2": 311.6,
+    "cases4": 7672
+   },
+   {
+    "code": "354340",
+    "name": "Ribeirão Preto",
+    "drs": "Ribeirão Preto",
+    "pop": 734538,
+    "area_km2": 650.5,
+    "cases4": 6183
+   }
+  ],
+  "counts": {
+   "municipalities": 645,
+   "drs": 17,
+   "rras": 19
+  }
+ },
+ "ports": [
+  {
+   "slug": "choropleth",
+   "title": {
+    "pt": "Mapa coroplético",
+    "en": "Choropleth map"
+   },
+   "note": {
+    "pt": "O mesmo dado em duas paletas: sequencial para a incidência e divergente quando existe um centro (a taxa do estado).",
+    "en": "The same data with two palettes: sequential for incidence, diverging when there is a natural centre (the state rate)."
+   },
+   "img": "/blog/img/choropleth.png",
+   "samples": [
+    "demos-create-a-choropleth-map",
+    "polygons-extruded-choropleth-map"
+   ],
+   "sedona": "SELECT code, name, cases4 / pop * 1e5 AS inc,\n       NTILE(6) OVER (ORDER BY cases4 / pop) AS quantile_class, geom\nFROM silver_mun;",
+   "python": "def port_choropleth(G):\n    fig, axes = canvas(2)\n    m = G.mun\n    m.plot(ax=axes[0], column='inc', scheme='Quantiles', k=6, cmap='YlOrRd', linewidth=0.05, edgecolor=BG,\n           legend=True, legend_kwds={'fontsize': 7, 'labelcolor': FG, 'frameon': False, 'loc': 'lower left', 'title': 'cases / 100k'})\n    legend_title(axes[0])\n    title(axes[0], 'Incidence, 6 quantile classes (sequential)', 'No natural centre: one direction, so a sequential ramp is honest')\n    state = m['cases4'].sum() / m['pop'].sum() * 1e5\n    ratio = np.log2((m['inc'] + 1) / (state + 1))\n    lim = float(np.nanpercentile(np.abs(ratio), 97))\n    m.assign(r=ratio).plot(ax=axes[1], column='r', cmap='RdBu_r', norm=mcolors.TwoSlopeNorm(0, -lim, lim), linewidth=0.05, edgecolor=BG)\n    title(axes[1], 'Distance from the state rate (diverging)', f'Centre = state incidence {state:.1f}/100k; red above, blue below')\n    for ax in axes: outline(ax, G)\n    save(fig, 'choropleth')\n    return {'municipalities': len(m), 'state_incidence_per_100k': round(state, 2), 'above_state_rate': int((m['inc'] > state).sum())}\n",
+   "metrics": {
+    "municipalities": 645,
+    "state_incidence_per_100k": 472.75,
+    "above_state_rate": 296
+   }
+  },
+  {
+   "slug": "classes",
+   "title": {
+    "pt": "Classificação estatística",
+    "en": "Statistical classification"
+   },
+   "note": {
+    "pt": "Intervalo igual, quantis, quebras naturais e desvio padrão dão mapas diferentes para o mesmo dado: a escolha é metodológica.",
+    "en": "Equal interval, quantiles, natural breaks and standard deviation draw different maps from the same data: the choice is methodological."
+   },
+   "img": "/blog/img/classes.png",
+   "samples": [
+    "demos-data-driven-styling"
+   ],
+   "sedona": "-- quantiles and equal interval are plain SQL; natural breaks (Fisher-Jenks) has no Sedona function:\n-- collect the column and classify with mapclassify, or approximate with NTILE.\nSELECT code, cases4 / pop * 1e5 AS inc,\n       NTILE(5) OVER (ORDER BY cases4 / pop) AS quantile,\n       FLOOR(5 * (cases4 / pop - mn) / (mx - mn + 1e-9)) AS equal_interval\nFROM silver_mun CROSS JOIN (SELECT MIN(cases4 / pop) mn, MAX(cases4 / pop) mx FROM silver_mun);",
+   "python": "def port_classes(G):\n    fig, axes = canvas(4, w=4.4, h=4.2)\n    out = {}\n    for ax, (scheme, name) in zip(axes, [('EqualInterval', 'Equal interval'), ('Quantiles', 'Quantiles'),\n                                         ('NaturalBreaks', 'Natural breaks (Fisher-Jenks)'), ('StdMean', 'Standard deviation')]):\n        cls = getattr(mc, scheme)(G.mun['inc'], **({} if scheme == 'StdMean' else {'k': 5}))\n        G.mun.plot(ax=ax, column='inc', scheme=scheme, **({} if scheme == 'StdMean' else {'k': 5}), cmap='viridis', linewidth=0.03, edgecolor=BG)\n        title(ax, name); out[scheme] = [int(x) for x in np.bincount(cls.yb)]\n    save(fig, 'classes')\n    return {'municipalities_per_class': out}\n",
+   "metrics": {
+    "municipalities_per_class": {
+     "EqualInterval": [
+      512,
+      102,
+      23,
+      6,
+      2
+     ],
+     "Quantiles": [
+      129,
+      129,
+      129,
+      129,
+      129
+     ],
+     "NaturalBreaks": [
+      334,
+      167,
+      98,
+      37,
+      9
+     ],
+     "StdMean": [
+      0,
+      0,
+      551,
+      60,
+      34
+     ]
+    }
+   }
+  },
+  {
+   "slug": "bubble",
+   "title": {
+    "pt": "Bolhas guiadas por dados",
+    "en": "Data-driven bubbles"
+   },
+   "note": {
+    "pt": "Tamanho e cor carregam duas variáveis diferentes (casos e incidência).",
+    "en": "Size and colour carry two different variables (cases and incidence)."
+   },
+   "img": "/blog/img/bubble.png",
+   "samples": [
+    "bubble-layer-bubble-layer-options",
+    "bubble-layer-data-driven-bubble-layer-styling"
+   ],
+   "sedona": "SELECT name, centroid, cases4, cases4 / pop * 1e5 AS inc\nFROM silver_mun\nORDER BY cases4 DESC;   -- draw order: big bubbles first",
+   "python": "def port_bubble(G):\n    fig, (ax,) = canvas(1, w=8, h=6.4)\n    G.mun.boundary.plot(ax=ax, color='#ffffff', linewidth=0.1, alpha=0.2)\n    p = G.pts.sort_values('cases4', ascending=False)\n    sc = ax.scatter(p.lon, p.lat, s=np.sqrt(p.cases4.clip(lower=0)) * 9 + 2, c=p.inc, cmap='plasma', alpha=0.75, edgecolors='white', linewidths=0.3,\n                    vmin=0, vmax=float(p.inc.quantile(0.98)))\n    cb = fig.colorbar(sc, ax=ax, shrink=0.5, pad=0.01); cb.ax.tick_params(colors=MUTED, labelsize=7); cb.set_label('cases / 100k (4 wk)', color=MUTED, fontsize=8)\n    title(ax, 'Bubble size = cases, colour = incidence', 'Data-driven bubbles: two properties, two visual channels')\n    save(fig, 'bubble')\n    top = p.iloc[0]\n    return {'largest_bubble': top['name'], 'cases_4wk': int(top['cases4'])}\n",
+   "metrics": {
+    "largest_bubble": "São Paulo",
+    "cases_4wk": 13535
+   }
+  },
+  {
+   "slug": "heat",
+   "title": {
+    "pt": "Mapa de calor ponderado",
+    "en": "Weighted heat map"
+   },
+   "note": {
+    "pt": "Densidade de núcleo sobre os centroides, com peso igual aos casos. Em escala, agrupe em H3 antes de suavizar.",
+    "en": "Kernel density over centroids weighted by cases. At scale, bin into H3 first and smooth the bins."
+   },
+   "img": "/blog/img/heat.png",
+   "samples": [
+    "heat-map-layer-weighted-heat-map-layer",
+    "heat-map-layer-simple-heat-map-layer",
+    "heat-map-layer-heat-map-layer-options"
+   ],
+   "sedona": "-- Sedona has no kernel density function: export weighted points, then smooth.\n-- At scale, bin first (H3), then smooth the bins.\nSELECT ST_X(centroid) AS lon, ST_Y(centroid) AS lat, cases4 AS weight FROM silver_mun;",
+   "python": "def port_heat(G):\n    fig, (ax,) = canvas(1, w=8, h=6.4)\n    x0, y0, x1, y1 = G.sp.bounds\n    nx, ny = 360, 280\n    H, xe, ye = np.histogram2d(G.pts.lon, G.pts.lat, bins=[nx, ny], range=[[x0, x1], [y0, y1]], weights=G.pts.cases4)\n    Z = gaussian_filter(H.T, sigma=7)\n    X, Y = np.meshgrid((xe[:-1] + xe[1:]) / 2, (ye[:-1] + ye[1:]) / 2)\n    Z = np.where(shapely.contains_xy(G.sp, X, Y), Z, np.nan)\n    ax.imshow(Z, extent=[x0, x1, y0, y1], origin='lower', cmap='inferno', alpha=0.95, vmin=0)\n    G.drs.boundary.plot(ax=ax, color='#ffffff', linewidth=0.5, alpha=0.4)\n    title(ax, 'Weighted heat map of cases', 'Kernel density over municipality centroids, weight = cases in 4 weeks')\n    save(fig, 'heat')\n    return {'peak_density_cells': int(np.nanargmax(Z) % nx), 'total_cases_4wk': int(G.pts.cases4.sum())}\n",
+   "metrics": {
+    "peak_density_cells": 240,
+    "total_cases_4wk": 218312
+   }
+  },
+  {
+   "slug": "cluster",
+   "title": {
+    "pt": "Agregados em células H3",
+    "en": "Aggregates on H3 cells"
+   },
+   "note": {
+    "pt": "A incidência de cada célula é recalculada pela soma dos casos sobre a soma da população, não pela média das taxas.",
+    "en": "Each cell recomputes incidence as summed cases over summed population, not as the average of rates."
+   },
+   "img": "/blog/img/cluster.png",
+   "samples": [
+    "bubble-layer-cluster-aggregates",
+    "bubble-layer-cluster-aggregate-average-values",
+    "bubble-layer-point-clusters-in-bubble-layer"
+   ],
+   "sedona": "SELECT cell, SUM(cases4) AS cases, SUM(pop) AS pop, COUNT(*) AS municipalities,\n       SUM(cases4) / SUM(pop) * 1e5 AS inc\nFROM (SELECT explode(ST_H3CellIDs(centroid, 3, false)) AS cell, cases4, pop FROM silver_mun)\nGROUP BY cell;",
+   "python": "def port_cluster(G):\n    fig, (ax,) = canvas(1, w=8, h=6.4)\n    t = hex_table(G, 3)\n    t.plot(ax=ax, column='inc', cmap='magma_r', linewidth=0.3, edgecolor=BG, legend=True,\n           legend_kwds={'shrink': 0.5, 'label': 'avg incidence / 100k'})\n    G.drs.boundary.plot(ax=ax, color='#ffffff', linewidth=0.4, alpha=0.35)\n    for _, r in t.nlargest(8, 'cases').iterrows():\n        c = r.geometry.centroid; ax.text(c.x, c.y, str(int(r.cases)), color='white', fontsize=7, ha='center', va='center')\n    title(ax, 'Cluster aggregates on H3 cells (res 3)', 'Each cell sums cases and recomputes incidence from the summed population')\n    save(fig, 'cluster')\n    return {'cells': len(t), 'municipalities_per_cell_max': int(t.n.max())}\n",
+   "metrics": {
+    "cells": 31,
+    "municipalities_per_cell_max": 51
+   }
+  },
+  {
+   "slug": "grid",
+   "title": {
+    "pt": "Agrupamento em hexágonos",
+    "en": "Hexagon binning"
+   },
+   "note": {
+    "pt": "A discretização do espaço em hexágonos resume milhões de pontos sem rodar estatística ponto a ponto.",
+    "en": "Discretising space into hexagons summarises millions of points without point-by-point statistics."
+   },
+   "img": "/blog/img/grid.png",
+   "samples": [
+    "polygons-gridded-data-source-options",
+    "polygons-extruded-gridded-data-source",
+    "spatial-math-data-binning-points-with-turfjs"
+   ],
+   "sedona": "SELECT cell, SUM(cases4) AS cases\nFROM (SELECT explode(ST_H3CellIDs(centroid, 4, false)) AS cell, cases4 FROM silver_mun)\nGROUP BY cell;   -- draw the hexagon with the h3 library (cell_to_boundary)",
+   "python": "def port_grid(G):\n    fig, (ax,) = canvas(1, w=8, h=6.4)\n    t = hex_table(G, 4)\n    t.plot(ax=ax, column='cases', cmap='viridis', scheme='NaturalBreaks', k=6, linewidth=0.2, edgecolor=BG, legend=True,\n           legend_kwds={'fontsize': 7, 'labelcolor': FG, 'frameon': False, 'loc': 'lower left', 'title': 'cases (4 wk)'})\n    G.drs.boundary.plot(ax=ax, color='#ffffff', linewidth=0.4, alpha=0.3)\n    legend_title(ax)\n    title(ax, 'Data binning with H3 hexagons (res 4)', 'Same trick Uber uses: summarise per hexagon instead of per point')\n    save(fig, 'grid')\n    return {'hexagons': len(t), 'cases_in_densest_hexagon': int(t.cases.max())}\n",
+   "metrics": {
+    "hexagons": 155,
+    "cases_in_densest_hexagon": 17033
+   }
+  },
+  {
+   "slug": "voronoi",
+   "title": {
+    "pt": "Diagrama de Voronoi",
+    "en": "Voronoi diagram"
+   },
+   "note": {
+    "pt": "Cada célula é a área mais próxima de uma sede municipal do que de qualquer outra, recortada pela fronteira do estado.",
+    "en": "Each cell is the area closer to one municipal seat than to any other, clipped to the state boundary."
+   },
+   "img": "/blog/img/voronoi.png",
+   "samples": [
+    "spatial-analysis-voronoi-diagram-analysis"
+   ],
+   "sedona": "WITH v AS (\n  SELECT explode(ST_Dump(ST_VoronoiPolygons(ST_Collect(collect_list(centroid))))) AS cell FROM silver_mun),\n sp AS (SELECT ST_Union_Aggr(geom) AS boundary FROM silver_mun)\nSELECT ST_Intersection(v.cell, sp.boundary) AS cell FROM v CROSS JOIN sp;",
+   "python": "def port_voronoi(G):\n    fig, (ax,) = canvas(1, w=8, h=6.4)\n    cells = shapely.voronoi_polygons(MultiPoint(list(zip(G.pts.lon, G.pts.lat))))\n    v = gpd.GeoDataFrame(geometry=list(cells.geoms), crs=4326)\n    v['geometry'] = v.geometry.intersection(G.sp)\n    v = gpd.sjoin(v, G.pts[['name', 'inc', 'geometry']], predicate='contains', how='left')\n    v.plot(ax=ax, column='inc', cmap='YlGnBu', linewidth=0.15, edgecolor=BG, scheme='Quantiles', k=6)\n    ax.scatter(G.pts.lon, G.pts.lat, s=1.5, color='white', alpha=0.6)\n    title(ax, 'Voronoi (Thiessen) cells clipped to the state', 'Each cell = area closer to one municipality seat than to any other')\n    save(fig, 'voronoi')\n    return {'cells': int(len(v)), 'clipped_area_km2': round(float(v.to_crs(31983).area.sum() / 1e6))}\n",
+   "metrics": {
+    "cells": 645,
+    "clipped_area_km2": 249120
+   }
+  },
+  {
+   "slug": "rings",
+   "title": {
+    "pt": "Anéis de distância",
+    "en": "Distance rings"
+   },
+   "note": {
+    "pt": "Buffers calculados em metros (UTM), por isso cada anel é um círculo real no terreno.",
+    "en": "Buffers computed in metres (UTM), so each ring is a true circle on the ground."
+   },
+   "img": "/blog/img/rings.png",
+   "samples": [
+    "spatial-math-calculate-concentric-isochrones"
+   ],
+   "sedona": "SELECT m.name, ST_DistanceSphere(c.pt, m.centroid) / 1000 AS km,\n       CASE WHEN ST_DistanceSphere(c.pt, m.centroid) < 50000 THEN '0-50'\n            WHEN ST_DistanceSphere(c.pt, m.centroid) < 100000 THEN '50-100'\n            WHEN ST_DistanceSphere(c.pt, m.centroid) < 200000 THEN '100-200'\n            WHEN ST_DistanceSphere(c.pt, m.centroid) < 400000 THEN '200-400' ELSE '400+' END AS ring\nFROM silver_mun m CROSS JOIN (SELECT ST_Point(-46.6333, -23.5505) AS pt) c;",
+   "python": "def port_rings(G):\n    fig, (ax,) = canvas(1, w=8, h=6.4)\n    d = np.array([GEOD.inv(CAPITAL[0], CAPITAL[1], x, y)[2] / 1000 for x, y in zip(G.pts.lon, G.pts.lat)])\n    G.pts['km'] = d\n    bins = [0, 50, 100, 200, 400, 2000]\n    G.pts['ring'] = pd.cut(G.pts.km, bins, labels=['0-50', '50-100', '100-200', '200-400', '400+'])\n    cmap = plt.get_cmap('cool')\n    G.mun.assign(ring=G.pts['ring'].cat.codes.values).plot(ax=ax, column='ring', cmap='cool', linewidth=0.05, edgecolor=BG, alpha=0.9)\n    cap = gpd.GeoSeries([Point(CAPITAL)], crs=4326).to_crs(31983)\n    for r in (50, 100, 200, 400):\n        gpd.GeoSeries([cap.iloc[0].buffer(r * 1000)], crs=31983).to_crs(4326).boundary.plot(ax=ax, color='white', linewidth=0.6, linestyle='--')\n    ax.scatter(*CAPITAL, color='white', s=30, zorder=5)\n    title(ax, 'Concentric distance rings from the capital', 'Buffers drawn in UTM metres, so every ring is a true circle on the ground')\n    save(fig, 'rings')\n    return {'municipalities_per_ring_km': {str(k): int(v) for k, v in G.pts.groupby('ring', observed=True).size().items()}}\n",
+   "metrics": {
+    "municipalities_per_ring_km": {
+     "0-50": 47,
+     "50-100": 49,
+     "100-200": 118,
+     "200-400": 233,
+     "400+": 198
+    }
+   }
+  },
+  {
+   "slug": "nearest",
+   "title": {
+    "pt": "Vizinhos mais próximos",
+    "en": "Nearest neighbours"
+   },
+   "note": {
+    "pt": "Distância esférica entre centroides e os 8 mais próximos do município de maior incidência.",
+    "en": "Spherical distance between centroids and the 8 closest to the highest-incidence municipality."
+   },
+   "img": "/blog/img/nearest.png",
+   "samples": [
+    "spatial-analysis-calculate-nearest-locations",
+    "spatial-math-get-closest-point-to-position"
+   ],
+   "sedona": "SELECT * FROM (\n  SELECT a.name, b.name AS neighbor, ST_DistanceSphere(a.centroid, b.centroid) / 1000 AS km,\n         ROW_NUMBER() OVER (PARTITION BY a.code ORDER BY ST_DistanceSphere(a.centroid, b.centroid)) AS rn\n  FROM silver_mun a JOIN silver_mun b ON a.code <> b.code)\nWHERE rn <= 8;",
+   "python": "def port_nearest(G):\n    fig, (ax,) = canvas(1, w=8, h=6.4)\n    G.mun.boundary.plot(ax=ax, color='#ffffff', linewidth=0.1, alpha=0.2)\n    top = G.pts[G.pts.cases4 >= 5].nlargest(1, 'inc').iloc[0]\n    d = np.array([GEOD.inv(top.lon, top.lat, x, y)[2] / 1000 for x, y in zip(G.pts.lon, G.pts.lat)])\n    near = G.pts.assign(km=d).sort_values('km').iloc[1:9]\n    for _, r in near.iterrows():\n        ax.plot([top.lon, r.lon], [top.lat, r.lat], color=ACC, linewidth=1.2, alpha=0.9)\n        ax.annotate(r['name'], (r.lon, r.lat), color=FG, fontsize=7, xytext=(3, 3), textcoords='offset points')\n    ax.scatter(near.lon, near.lat, s=25, color='white', zorder=4); ax.scatter(top.lon, top.lat, s=120, color='#fb7185', zorder=5)\n    ax.set_xlim(top.lon - 1.1, top.lon + 1.1); ax.set_ylim(top.lat - 0.9, top.lat + 0.9)\n    title(ax, f'8 nearest municipalities to {top[\"name\"]}', f'{top[\"name\"]} has the highest 4-week incidence (>=5 cases): {top.inc:.0f}/100k')\n    save(fig, 'nearest')\n    return {'focus': top['name'], 'nearest_km': [round(float(k), 1) for k in near.km]}\n",
+   "metrics": {
+    "focus": "Tarumã",
+    "nearest_km": [
+     16.2,
+     17.5,
+     19.1,
+     19.2,
+     21.5,
+     25.8,
+     33.8,
+     39.7
+    ]
+   }
+  },
+  {
+   "slug": "hull",
+   "title": {
+    "pt": "Envoltória convexa",
+    "en": "Convex hull"
+   },
+   "note": {
+    "pt": "Contorna onde se concentram os municípios acima do usual em cada DRS.",
+    "en": "Outlines where the above-usual municipalities concentrate in each DRS."
+   },
+   "img": "/blog/img/hull.png",
+   "samples": [
+    "spatial-math-calculate-a-convex-hull",
+    "spatial-math-display-cluster-area-with-convex-hull"
+   ],
+   "sedona": "SELECT drs_id, ST_ConvexHull(ST_Collect(collect_list(centroid))) AS hull, COUNT(*) AS n\nFROM silver_mun WHERE st = '2'\nGROUP BY drs_id HAVING COUNT(*) >= 3;",
+   "python": "def port_hull(G):\n    fig, (ax,) = canvas(1, w=8, h=6.4)\n    G.mun.plot(ax=ax, color='#1b2036', linewidth=0.05, edgecolor=BG)\n    above = G.pts[G.pts.st == '2']\n    n = 0\n    for _, grp in above.groupby('DRS_ID'):\n        if len(grp) >= 3:\n            h = MultiPoint(list(zip(grp.lon, grp.lat))).convex_hull\n            gpd.GeoSeries([h], crs=4326).plot(ax=ax, facecolor='#fb7185', alpha=0.18, edgecolor='#fb7185', linewidth=1)\n            n += 1\n    ax.scatter(above.lon, above.lat, s=8, color='#fb7185', alpha=0.9)\n    outline(ax, G)\n    title(ax, 'Convex hull of municipalities above the usual range, per DRS', 'The hull outlines where the excess is concentrated')\n    save(fig, 'hull')\n    return {'municipalities_above_usual': int(len(above)), 'hulls': n}\n",
+   "metrics": {
+    "municipalities_above_usual": 438,
+    "hulls": 16
+   }
+  },
+  {
+   "slug": "merge",
+   "title": {
+    "pt": "Dissolver polígonos",
+    "en": "Merge polygons"
+   },
+   "note": {
+    "pt": "União dos municípios por DRS; a área dissolvida bate com o arquivo oficial de DRS.",
+    "en": "Union of municipalities by DRS; the dissolved area matches the official DRS file."
+   },
+   "img": "/blog/img/merge.png",
+   "samples": [
+    "spatial-math-merge-two-polygons-together",
+    "polygons-polygon-labels-calculated"
+   ],
+   "sedona": "SELECT drs_id, drs_nome, ST_Union_Aggr(geom) AS geom, ST_PointOnSurface(ST_Union_Aggr(geom)) AS label_pt\nFROM silver_mun_drs\nGROUP BY drs_id, drs_nome;",
+   "python": "def port_merge(G):\n    fig, axes = canvas(2)\n    dis = G.mun.dissolve(by='DRS_ID', as_index=False)                                  # ST_Union_Aggr\n    G.mun.plot(ax=axes[0], color='#1b2036', edgecolor='#394063', linewidth=0.12)\n    title(axes[0], f'{len(G.mun)} municipalities')\n    dis.plot(ax=axes[1], column='DRS_ID', cmap='tab20', linewidth=0.6, edgecolor=BG)\n    dis['lp'] = dis.geometry.representative_point()                                    # ST_PointOnSurface\n    for _, r in dis.iterrows():\n        axes[1].annotate(r.DRS_NOME if isinstance(r.DRS_NOME, str) else '', (r.lp.x, r.lp.y), color='white', fontsize=6, ha='center')\n    title(axes[1], f'Dissolved into {len(dis)} DRS, labels at a point on surface', 'Union of the municipalities that fall in each DRS')\n    save(fig, 'merge')\n    ref = G.drs.to_crs(31983).area.sum() / 1e6\n    return {'drs': int(len(dis)), 'area_km2_dissolved': round(float(dis.to_crs(31983).area.sum() / 1e6)), 'area_km2_drs_file': round(float(ref))}\n",
+   "metrics": {
+    "drs": 17,
+    "area_km2_dissolved": 249120,
+    "area_km2_drs_file": 249120
+   }
+  },
+  {
+   "slug": "simplify",
+   "title": {
+    "pt": "Otimizar GeoJSON",
+    "en": "GeoJSON optimizer"
+   },
+   "note": {
+    "pt": "Simplificação preservando topologia: menos vértices e arquivo menor, com o desenho ainda legível.",
+    "en": "Topology-preserving simplification: fewer vertices and a smaller file with the drawing still readable."
+   },
+   "img": "/blog/img/simplify.png",
+   "samples": [
+    "geospatial-files-geojson-file-optimizer",
+    "geospatial-files-add-topojson-data-to-the-map",
+    "demos-large-geojson-files"
+   ],
+   "sedona": "SELECT code, ST_NPoints(geom) AS vertices_before,\n       ST_NPoints(ST_SimplifyPreserveTopology(geom, 0.004)) AS vertices_after,\n       ST_AsGeoJSON(ST_ReducePrecision(ST_SimplifyPreserveTopology(geom, 0.004), 5)) AS geojson\nFROM silver_mun;",
+   "python": "def port_simplify(G):\n    fig, axes = canvas(3, w=4.8, h=4.6)\n    x, y = CAPITAL\n    out = {}\n    for ax, tol in zip(axes, (0, 0.004, 0.02)):\n        g = G.mun.copy()\n        if tol: g['geometry'] = g.geometry.simplify(tol, preserve_topology=True)           # ST_SimplifyPreserveTopology\n        g.plot(ax=ax, color='#1b2036', edgecolor=ACC, linewidth=0.3)\n        ax.set_xlim(x - 0.6, x + 0.6); ax.set_ylim(y - 0.5, y + 0.5)\n        size = len(g.to_json(drop_id=True)) / 1024\n        title(ax, 'original' if not tol else f'tolerance {tol} deg', f'{size:,.0f} KB as GeoJSON, {shapely.get_num_coordinates(g.geometry.values).sum():,} vertices')\n        out[str(tol)] = {'kb': round(size), 'vertices': int(shapely.get_num_coordinates(g.geometry.values).sum())}\n    save(fig, 'simplify')\n    return out\n",
+   "metrics": {
+    "0": {
+     "kb": 935,
+     "vertices": 32782
+    },
+    "0.004": {
+     "kb": 776,
+     "vertices": 25314
+    },
+    "0.02": {
+     "kb": 385,
+     "vertices": 6903
+    }
+   }
+  },
+  {
+   "slug": "flow",
+   "title": {
+    "pt": "Linhas de fluxo",
+    "en": "Flow lines"
+   },
+   "note": {
+    "pt": "Linhas curvas com espessura guiada por dados. A geometria é ilustrativa, não são fluxos de pacientes.",
+    "en": "Curved lines with data-driven width. The geometry is illustrative, not patient flows."
+   },
+   "img": "/blog/img/flow.png",
+   "samples": [
+    "line-layer-data-driven-stroke-gradient",
+    "spatial-math-curved-lines"
+   ],
+   "sedona": "SELECT b.name, b.cases4, ST_MakeLine(c.pt, b.centroid) AS line\nFROM (SELECT * FROM silver_mun ORDER BY cases4 DESC LIMIT 25) b\nCROSS JOIN (SELECT ST_Point(-46.6333, -23.5505) AS pt) c;   -- curve it client-side (Bezier)",
+   "python": "def port_flow(G):\n    fig, (ax,) = canvas(1, w=8, h=6.4)\n    G.mun.boundary.plot(ax=ax, color='#ffffff', linewidth=0.1, alpha=0.2)\n    top = G.pts.nlargest(25, 'cases4')\n    lw = np.sqrt(top.cases4.values); lw = 0.6 + 3.5 * lw / lw.max()\n    for (_, r), w in zip(top.iterrows(), lw):\n        t = np.linspace(0, 1, 24)\n        mx, my = (CAPITAL[0] + r.lon) / 2, (CAPITAL[1] + r.lat) / 2 + 0.25 * abs(r.lon - CAPITAL[0])\n        px = (1 - t) ** 2 * CAPITAL[0] + 2 * (1 - t) * t * mx + t ** 2 * r.lon\n        py = (1 - t) ** 2 * CAPITAL[1] + 2 * (1 - t) * t * my + t ** 2 * r.lat\n        ax.plot(px, py, color='#a78bfa', linewidth=w, alpha=0.55, solid_capstyle='round')\n    ax.scatter(top.lon, top.lat, s=10, color='white', zorder=4); ax.scatter(*CAPITAL, s=60, color='#fb7185', zorder=5)\n    title(ax, 'Curved flow lines from the capital', 'Width = cases in the destination municipality (25 largest). Illustrative geometry, not patient flows.')\n    save(fig, 'flow')\n    return {'lines': len(top), 'widest_destination': top.iloc[0]['name']}\n",
+   "metrics": {
+    "lines": 25,
+    "widest_destination": "São Paulo"
+   }
+  },
+  {
+   "slug": "circle",
+   "title": {
+    "pt": "Círculo geodésico e CRS",
+    "en": "Geodesic circle and CRS"
+   },
+   "note": {
+    "pt": "Um buffer de 100 km em graus erra a área; em UTM o círculo é correto. É a lição \"confira o CRS antes de medir\".",
+    "en": "A 100 km buffer in degrees gets the area wrong; in UTM the circle is right. The lesson: check the CRS before measuring."
+   },
+   "img": "/blog/img/circle.png",
+   "samples": [
+    "polygons-mercator-projection-and-geospatial-circles",
+    "polygons-geospatially-accurate-circle"
+   ],
+   "sedona": "SELECT ST_Transform(\n         ST_Buffer(ST_Transform(ST_Point(-46.6333, -23.5505), 'EPSG:4326', 'EPSG:31983'), 100000),\n         'EPSG:31983', 'EPSG:4326') AS circle_100km;   -- buffer in metres, then back to lon/lat",
+   "python": "def port_circle(G):\n    fig, axes = canvas(2, w=6, h=5.6)\n    lon, lat = CAPITAL\n    naive = Point(lon, lat).buffer(100 / 111.32)                                      # \"100 km\" as degrees: wrong\n    true = gpd.GeoSeries([Point(lon, lat)], crs=4326).to_crs(31983).buffer(100_000).to_crs(4326).iloc[0]\n    for ax, crs, name in zip(axes, (4326, 3857), ('EPSG:4326 (degrees)', 'EPSG:3857 (Web Mercator)')):\n        G.drs.to_crs(crs).boundary.plot(ax=ax, color='#ffffff', linewidth=0.3, alpha=0.3)\n        gpd.GeoSeries([naive], crs=4326).to_crs(crs).boundary.plot(ax=ax, color='#fb7185', linewidth=1.4)\n        gpd.GeoSeries([true], crs=4326).to_crs(crs).boundary.plot(ax=ax, color=ACC, linewidth=1.4)\n        title(ax, name, 'blue = true 100 km circle (UTM buffer), red = naive buffer in degrees')\n    save(fig, 'circle')\n    a_true = gpd.GeoSeries([true], crs=4326).to_crs(31983).area.iloc[0] / 1e6\n    a_naive = gpd.GeoSeries([naive], crs=4326).to_crs(31983).area.iloc[0] / 1e6\n    return {'true_area_km2': round(float(a_true)), 'naive_area_km2': round(float(a_naive)), 'error_pct': round(float((a_naive / a_true - 1) * 100), 1)}\n",
+   "metrics": {
+    "true_area_km2": 31365,
+    "naive_area_km2": 28619,
+    "error_pct": -8.8
+   }
+  }
+ ]
+}

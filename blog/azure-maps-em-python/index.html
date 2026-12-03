@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-l="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Azure Maps samples, re-done in Python · Ednei Mendes</title>
+  <meta name="description" content="The 286 Azure Maps code samples catalogued, what each becomes in a geospatial data pipeline, and 14 ports rendered in Python." />
+  <link rel="stylesheet" href="/blog/blog.css" />
+</head>
+<body>
+  <header class="bar">
+    <a class="logo" href="https://edneimendes.com.br/">EM<span>.</span></a>
+    <nav><a href="https://edneimendes.com.br/">Portfolio</a><a href="/blog/">Blog</a></nav>
+    <div class="lang" role="group" aria-label="Language">
+      <button data-lang="en">EN</button><button data-lang="pt">PT</button><button data-lang="es">ES</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="col">
+      <p class="meta"><a href="/blog/">Blog</a> · Azure Maps · Python · Sedona</p>
+      <h1><span class="pt">As amostras do Azure Maps, refeitas em Python</span><span class="en">The Azure Maps samples, re-done in Python</span></h1>
+      <p class="lede pt">O repositório oficial <a href="https://github.com/Azure-Samples/AzureMapsCodeSamples">Azure-Samples/AzureMapsCodeSamples</a> (licença MIT) mostra o que o Web SDK do Azure Maps sabe desenhar. Aqui a pergunta é outra: o que cada amostra exige do <em>tratamento de dados</em> por trás do mapa, e como renderizar o resultado em Python em vez de no navegador.</p>
+      <p class="lede en">The official <a href="https://github.com/Azure-Samples/AzureMapsCodeSamples">Azure-Samples/AzureMapsCodeSamples</a> repository (MIT licence) shows what the Azure Maps Web SDK can draw. The question here is different: what each sample demands from the <em>data treatment</em> behind the map, and how to render the result in Python instead of the browser.</p>
+
+      <div class="note">
+        <p class="pt"><b>Números honestos.</b> O repositório tem hoje <b>286</b> amostras (não 284). Todas estão catalogadas abaixo, com link para o código original: eu não copiei o código delas. <b>29</b> amostras foram refeitas em Python por <b>14 portes</b> (o mesmo desenho aparece em famílias de amostras parecidas); outras <b>79</b> ganharam uma receita de pipeline; <b>178</b> são só do navegador (controles, popups, animações, tiles, serviços REST) e não têm equivalente de tratamento de dados.</p>
+        <p class="en"><b>Honest numbers.</b> The repository currently holds <b>286</b> samples (not 284). All of them are catalogued below with a link to the original code: I did not copy their code. <b>29</b> samples were re-done in Python through <b>14 ports</b> (one drawing covers families of similar samples); another <b>79</b> got a pipeline recipe; <b>178</b> are browser-only (controls, popups, animations, tiles, REST services) with no data-treatment equivalent.</p>
+      </div>
+
+      <h2><span class="pt">Como cada amostra vira pipeline</span><span class="en">How each sample becomes a pipeline</span></h2>
+      <p class="pt">A regra é separar o que é <em>dado</em> do que é <em>interface</em>. Coroplético, bolhas, calor, clusters, grades, buffers, uniões, simplificação e leitura de formatos são tratamento de dado: viram SQL do Sedona nas camadas Silver e Gold, e a figura sai do Python. Controles, popups e animações são interface do navegador.</p>
+      <p class="en">The rule is to separate <em>data</em> from <em>interface</em>. Choropleth, bubbles, heat, clusters, grids, buffers, unions, simplification and file reading are data treatment: they become Sedona SQL in the Silver and Gold layers, and the figure comes from Python. Controls, popups and animations are browser interface.</p>
+    </div>
+
+    <div class="wide">
+      <div class="widget">
+        <h3><span class="pt">Widget: os 14 portes em Python</span><span class="en">Widget: the 14 ports in Python</span></h3>
+        <p class="hint pt">Dados reais: dengue em São Paulo, semana epidemiológica 12 de 2025 (janela de 4 semanas), por município. Clique para ver o SQL do Sedona e o código Python de cada figura.</p>
+        <p class="hint en">Real data: dengue in São Paulo, epidemiological week 12 of 2025 (4-week window), by municipality. Click to see the Sedona SQL and the Python code behind each figure.</p>
+        <div class="grid" id="gallery"></div>
+      </div>
+
+      <div class="widget">
+        <h3><span class="pt">Widget: catálogo das 286 amostras</span><span class="en">Widget: the 286-sample catalogue</span></h3>
+        <p class="hint pt">Busque, filtre por categoria e abra o detalhe: o que a amostra vira no pipeline e, quando existe, o porte em Python.</p>
+        <p class="hint en">Search, filter by category and open the detail: what the sample becomes in the pipeline and, when there is one, the Python port.</p>
+        <div id="cat"></div>
+      </div>
+    </div>
+
+    <div class="col">
+      <h2><span class="pt">O que fica de fora</span><span class="en">What is left out</span></h2>
+      <ul class="pt"><li>Interação em tempo real (zoom, hover, arrastar): as figuras são estáticas. Para interação, gere tiles ou GeoJSON da camada Gold e sirva a um cliente.</li><li>Mapas-base: as figuras usam só as geometrias, sem tiles de fundo.</li><li>Serviços REST do Azure Maps (busca, rotas, clima): são fontes de dados para a Bronze, não renderização.</li></ul>
+      <ul class="en"><li>Real-time interaction (zoom, hover, drag): the figures are static. For interaction, produce tiles or GeoJSON from the Gold layer and serve them to a client.</li><li>Base maps: the figures use geometries only, with no background tiles.</li><li>Azure Maps REST services (search, routing, weather): they are data sources for Bronze, not rendering.</li></ul>
+      <p class="pt">Voltar para <a href="/blog/sedona-medalhao/">a arquitetura medalhão com Sedona</a> e os GeoJSON para baixar.</p>
+      <p class="en">Back to <a href="/blog/sedona-medalhao/">the Sedona medallion architecture</a> and the GeoJSON downloads.</p>
+    </div>
+  </main>
+  <footer>© Ednei Mendes · <a href="https://github.com/edneismendes/portfolio">GitHub</a> · Azure Maps samples © Microsoft, MIT</footer>
+  <script type="module" src="/blog/catalog.js"></script>
+</body>
+</html>

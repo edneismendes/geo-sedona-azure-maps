@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en" data-l="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Geospatial medallion with Apache Sedona · Ednei Mendes</title>
+  <meta name="description" content="Bronze, Silver and Gold for geometries with Apache Sedona, plus the São Paulo GeoJSON files to download." />
+  <link rel="stylesheet" href="/blog/blog.css" />
+</head>
+<body>
+  <header class="bar">
+    <a class="logo" href="https://edneimendes.com.br/">EM<span>.</span></a>
+    <nav><a href="https://edneimendes.com.br/">Portfolio</a><a href="/blog/">Blog</a></nav>
+    <div class="lang" role="group" aria-label="Language">
+      <button data-lang="en">EN</button><button data-lang="pt">PT</button><button data-lang="es">ES</button>
+    </div>
+  </header>
+
+  <main class="col">
+    <p class="meta"><a href="/blog/">Blog</a> · Apache Sedona · Databricks · H3</p>
+    <h1><span class="pt">Arquitetura medalhão para dado geoespacial com Apache Sedona</span><span class="en">A medallion architecture for geospatial data with Apache Sedona</span></h1>
+    <p class="lede pt">Mapa bonito é a última etapa. Antes dele, a geometria precisa ser válida, estar no CRS certo, ter índice espacial e ser resumida na escala que o mapa aguenta. É o mesmo raciocínio Bronze, Silver e Gold que já usamos para tabelas, aplicado a polígonos e pontos.</p>
+    <p class="lede en">A pretty map is the last step. Before it, geometry must be valid, in the right CRS, spatially indexed and summarised at a scale the map can bear. It is the same Bronze, Silver and Gold thinking we use for tables, applied to polygons and points.</p>
+
+    <h2><span class="pt">Por que o dado geoespacial pede cuidado próprio</span><span class="en">Why geodata needs its own care</span></h2>
+    <div class="pt">
+      <ul>
+        <li><b>CRS declarado.</b> Sem saber em qual sistema o dado nasceu (WGS84 em graus, SIRGAS 2000, UTM em metros), nenhuma transformação é confiável. Depois de qualquer reprojeção, confira os limites: milhões indicam metros, valores pequenos indicam graus.</li>
+        <li><b>Geometria válida.</b> Polígonos que se auto-intersectam quebram uniões e interseções. <code>ST_MakeValid</code> entra na Silver.</li>
+        <li><b>Medir em projeção métrica.</b> Um buffer de &quot;100 km&quot; em graus erra a área em quase 9% em São Paulo; em UTM o círculo está certo.</li>
+        <li><b>Discretizar para escalar.</b> Com milhões de pontos, resuma por hexágono (H3) em vez de rodar estatística ponto a ponto.</li>
+        <li><b>Classificar e colorir é decisão metodológica.</b> Quantis, intervalo igual e quebras naturais contam histórias diferentes; e paleta divergente só faz sentido quando existe um centro.</li>
+      </ul>
+    </div>
+    <div class="en">
+      <ul>
+        <li><b>A declared CRS.</b> Without knowing where the data was born (WGS84 degrees, SIRGAS 2000, UTM metres), no transform is trustworthy. After any reprojection check the bounds: millions mean metres, small numbers mean degrees.</li>
+        <li><b>Valid geometry.</b> Self-intersecting polygons break unions and intersections. <code>ST_MakeValid</code> belongs in Silver.</li>
+        <li><b>Measure in a metric projection.</b> A &quot;100 km&quot; buffer in degrees gets the area wrong by almost 9% in São Paulo; in UTM the circle is right.</li>
+        <li><b>Discretise to scale.</b> With millions of points, summarise per hexagon (H3) instead of running point-by-point statistics.</li>
+        <li><b>Classifying and colouring is a methodological decision.</b> Quantiles, equal interval and natural breaks tell different stories; and a diverging palette only makes sense when there is a centre.</li>
+      </ul>
+    </div>
+
+    <h2><span class="pt">A arquitetura</span><span class="en">The architecture</span></h2>
+    <svg class="arch" viewBox="0 0 900 190" role="img" aria-label="Sources, Bronze, Silver, Gold, renderers">
+      <g><rect x="6" y="40" width="150" height="110" rx="14"/><text x="22" y="72">Sources</text><text class="s" x="22" y="94">GeoJSON · Shapefile</text><text class="s" x="22" y="112">CSV · Sinan · IBGE</text></g>
+      <g class="hi"><rect x="205" y="40" width="150" height="110" rx="14"/><text x="221" y="72">Bronze</text><text class="s" x="221" y="94">raw files, untouched</text><text class="s" x="221" y="112">ST_GeomFromGeoJSON</text></g>
+      <g class="hi"><rect x="404" y="40" width="150" height="110" rx="14"/><text x="420" y="72">Silver</text><text class="s" x="420" y="94">ST_MakeValid · CRS</text><text class="s" x="420" y="112">area · centroid · DRS</text></g>
+      <g class="hi"><rect x="603" y="40" width="150" height="110" rx="14"/><text x="619" y="72">Gold</text><text class="s" x="619" y="94">H3 · union · hull</text><text class="s" x="619" y="112">distance · classes</text></g>
+      <g><rect x="800" y="10" width="96" height="78" rx="14"/><text x="814" y="42">Python</text><text class="s" x="814" y="62">geopandas</text></g>
+      <g><rect x="800" y="102" width="96" height="78" rx="14"/><text x="814" y="134">Serve</text><text class="s" x="814" y="154">GeoJSON · tiles</text></g>
+      <path d="M156 95 H205"/><path d="M355 95 H404"/><path d="M554 95 H603"/><path d="M753 70 L800 50"/><path d="M753 120 L800 140"/>
+    </svg>
+    <p class="pt">Sedona leva as funções <code>ST_*</code> do PostGIS para o Spark SQL, então o mesmo código roda de um notebook até um data lake. O que o Sedona não faz (densidade de núcleo, quebras naturais de Fisher-Jenks) fica no cliente Python, depois de agregar em H3.</p>
+    <p class="en">Sedona brings PostGIS-style <code>ST_*</code> functions to Spark SQL, so the same code runs from a notebook to a data lake. What Sedona does not do (kernel density, Fisher-Jenks natural breaks) stays on the Python client, after aggregating into H3.</p>
+
+    <div class="widget" id="stageW">
+      <h3><span class="pt">Widget: explore as camadas</span><span class="en">Widget: explore the layers</span></h3>
+      <p class="hint pt">Escolha uma camada para ver o SQL do Sedona, o que ela garante e uma amostra dos dados de São Paulo.</p>
+      <p class="hint en">Pick a layer to see the Sedona SQL, what it guarantees and a sample of the São Paulo data.</p>
+      <div class="tabs" role="tablist" id="stageTabs"></div>
+      <div id="stageBody" class="stage"></div>
+    </div>
+
+    <div class="note">
+      <p class="pt"><b>O que foi executado.</b> As figuras do blog foram geradas por Python (geopandas, shapely, h3, matplotlib) sobre os mesmos dados. O SQL do Sedona 1.7.1 está no notebook <a href="https://github.com/edneismendes/portfolio/blob/main/notebooks/sedona_geo_medallion.py">notebooks/sedona_geo_medallion.py</a>, escrito para Databricks, com verificações de paridade contra os números do Python. Eu não executei esse notebook em um cluster Spark.</p>
+      <p class="en"><b>What was executed.</b> The figures on this blog were produced by Python (geopandas, shapely, h3, matplotlib) over the same data. The Sedona 1.7.1 SQL is in <a href="https://github.com/edneismendes/portfolio/blob/main/notebooks/sedona_geo_medallion.py">notebooks/sedona_geo_medallion.py</a>, written for Databricks, with parity checks against the Python numbers. I have not run that notebook on a Spark cluster.</p>
+    </div>
+
+    <h2><span class="pt">Rodando no Databricks</span><span class="en">Running on Databricks</span></h2>
+    <p class="pt">No cluster (modo de acesso dedicado), instale <code>apache-sedona</code> do PyPI e as bibliotecas Maven abaixo, compatíveis com o Spark 3.5 do runtime. Depois crie o contexto e use <code>sedona.sql</code>.</p>
+    <p class="en">On the cluster (dedicated access mode), install <code>apache-sedona</code> from PyPI and the Maven libraries below, matching the runtime's Spark 3.5. Then create the context and use <code>sedona.sql</code>.</p>
+    <pre><code>org.apache.sedona:sedona-spark-shaded-3.5_2.12:1.7.1
+org.datasyslab:geotools-wrapper:1.7.1-28.5
+
+from sedona.spark import SedonaContext
+sedona = SedonaContext.create(spark)
+sedona.read.format("geojson").option("multiLine", "true").load(path)</code></pre>
+
+    <h2><span class="pt">Os GeoJSON de São Paulo</span><span class="en">The São Paulo GeoJSON files</span></h2>
+    <p class="pt">Quatro divisões territoriais, cada uma em GeoJSON e em TopoJSON (menor). Coordenadas em WGS84 (longitude, latitude).</p>
+    <p class="en">Four territorial divisions, each as GeoJSON and as the smaller TopoJSON. Coordinates in WGS84 (longitude, latitude).</p>
+    <div class="widget"><h3><span class="pt">Downloads</span><span class="en">Downloads</span></h3><div class="dl" id="dl"></div>
+      <p class="hint pt" style="margin-top:12px">Propriedades: municípios <code>CD_MUN</code> (código IBGE de 7 dígitos); DRS <code>DRS_ID</code>, <code>DRS_NOME</code>; RRAS <code>RRAS_ID</code>, <code>RRAS_NOME</code>; regiões de saúde <code>RS_ID</code>, <code>RS_NOME</code>. Divisões territoriais do estado de São Paulo, como usadas no projeto Mapa da Saúde.</p>
+      <p class="hint en" style="margin-top:12px">Properties: municipalities <code>CD_MUN</code> (7-digit IBGE code); DRS <code>DRS_ID</code>, <code>DRS_NOME</code>; RRAS <code>RRAS_ID</code>, <code>RRAS_NOME</code>; health regions <code>RS_ID</code>, <code>RS_NOME</code>. Territorial divisions of the state of São Paulo, as used in the Mapa da Saúde project.</p>
+    </div>
+
+    <p class="pt">Próximo: <a href="/blog/azure-maps-em-python/">as 286 amostras do Azure Maps, refeitas em Python</a>.</p>
+    <p class="en">Next: <a href="/blog/azure-maps-em-python/">the 286 Azure Maps samples, re-done in Python</a>.</p>
+  </main>
+  <footer>© Ednei Mendes · <a href="https://github.com/edneismendes/portfolio">GitHub</a></footer>
+  <script type="module" src="/blog/sedona.js"></script>
+</body>
+</html>

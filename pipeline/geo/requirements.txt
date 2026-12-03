@@ -1,0 +1,10 @@
+geopandas
+shapely
+pyproj
+h3
+mapclassify
+matplotlib
+numpy
+pandas
+scipy
+# notebook: apache-sedona (roda no Databricks)

@@ -1,0 +1,50 @@
+[
+ {
+  "file": "drs_sp.geojson",
+  "kb": 144,
+  "features": 17,
+  "format": "geojson"
+ },
+ {
+  "file": "drs_sp.topojson",
+  "kb": 61,
+  "features": null,
+  "format": "topojson"
+ },
+ {
+  "file": "municipios_sp.geojson",
+  "kb": 697,
+  "features": 645,
+  "format": "geojson"
+ },
+ {
+  "file": "municipios_sp.topojson",
+  "kb": 311,
+  "features": null,
+  "format": "topojson"
+ },
+ {
+  "file": "regioes_saude_sp.geojson",
+  "kb": 238,
+  "features": 63,
+  "format": "geojson"
+ },
+ {
+  "file": "regioes_saude_sp.topojson",
+  "kb": 150,
+  "features": null,
+  "format": "topojson"
+ },
+ {
+  "file": "rras_sp.geojson",
+  "kb": 137,
+  "features": 19,
+  "format": "geojson"
+ },
+ {
+  "file": "rras_sp.topojson",
+  "kb": 86,
+  "features": null,
+  "format": "topojson"
+ }
+]
