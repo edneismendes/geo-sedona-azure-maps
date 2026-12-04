@@ -1,0 +1,3 @@
+- `public/data/sinan_sp.json`: weekly Sinan notification counts by municipality (public DATASUS data).
+- `public/data/geo/*`: IBGE municipal mesh and its unions into DRS, RRAS and Health Regions, as GeoJSON and TopoJSON, plus `divisoes_sp.json` and `manifest.json`.
+- `public/data/geo_ports.json`, `public/data/azmaps_samples.json`: generated metrics and the sample catalog.
